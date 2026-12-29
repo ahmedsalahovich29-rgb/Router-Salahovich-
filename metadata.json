@@ -1,0 +1,6 @@
+{
+  "name": "Router Salahovich",
+  "description": "Smart home router management app for discovering routers, managing connected devices, speed control, quota tracking, Wi-Fi settings, parental controls, live user stats, and in-app updates.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

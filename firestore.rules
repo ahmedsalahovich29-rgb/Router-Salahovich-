@@ -1,0 +1,192 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+             request.auth.token.get('email', '') == 'ahmed.salahovich29@gmail.com' &&
+             request.auth.token.get('email_verified', false) == true;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() <= 100 &&
+             data.appVersionCode is int && data.appVersionCode >= 1 && data.appVersionCode <= 1000000 &&
+             data.appVersionName is string && data.appVersionName.size() >= 1 && data.appVersionName.size() <= 32 &&
+             data.deviceModel is string && data.deviceModel.size() <= 100 &&
+             (data.preferredLanguage == 'ar' || data.preferredLanguage == 'en') &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidInstallRegistry(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.appVersionCode is int && data.appVersionCode >= 1 && data.appVersionCode <= 1000000 &&
+             data.deviceModel is string && data.deviceModel.size() <= 100 &&
+             data.installedAt is timestamp && data.installedAt <= request.time;
+    }
+
+    function isValidAppStats(data) {
+      return data.totalUsers is int && data.totalUsers >= 0 && data.totalUsers <= 100000000 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAppRelease(data) {
+      return data.versionCode is int && data.versionCode >= 1 && data.versionCode <= 1000000 &&
+             data.versionName is string && data.versionName.size() >= 1 && data.versionName.size() <= 32 &&
+             data.changelogAr is string && data.changelogAr.size() <= 2000 &&
+             data.changelogEn is string && data.changelogEn.size() <= 2000 &&
+             data.downloadUrl is string && data.downloadUrl.size() >= 8 && data.downloadUrl.size() <= 500 &&
+             data.downloadUrl.matches('^https://.*') &&
+             data.forceUpdate is bool &&
+             (!('sha256' in data) || (data.sha256 is string && data.sha256.size() <= 128)) &&
+             data.publishedBy is string && data.publishedBy.size() <= 128 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRouterAlias(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.macHash is string && data.macHash.size() >= 4 && data.macHash.size() <= 64 &&
+             data.customName is string && data.customName.size() >= 1 && data.customName.size() <= 80 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Owner-isolated user profiles
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'appVersionCode', 'appVersionName', 'deviceModel', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'appVersionCode', 'appVersionName', 'deviceModel', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'appVersionCode', 'appVersionName', 'deviceModel', 'preferredLanguage', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      // Owner-scoped non-sensitive custom device name aliases
+      match /router_aliases/{aliasId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(aliasId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(aliasId) &&
+                         request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'macHash', 'customName', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'macHash', 'customName', 'updatedAt']) &&
+                         isValidRouterAlias(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(aliasId) &&
+                         isValidRouterAlias(incoming()) &&
+                         request.auth.uid == userId &&
+                         incoming().userId == existing().userId &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['customName', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(aliasId) && request.auth.uid == userId;
+      }
+    }
+
+    // Immutable unique install registry: prevents double-counting
+    match /install_registry/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'appVersionCode', 'deviceModel', 'installedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'appVersionCode', 'deviceModel', 'installedAt']) &&
+                       isValidInstallRegistry(incoming());
+
+      allow update, delete: if false;
+    }
+
+    // Global live user/download counter (atomic +1 enforced by install_registry existsAfter)
+    match /app_stats/{statId} {
+      allow get: if isSignedIn() && statId == 'summary';
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       statId == 'summary' &&
+                       incoming().keys().hasAll(['totalUsers', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['totalUsers', 'updatedAt']) &&
+                       isValidAppStats(incoming()) && (
+                         isAdmin() || (
+                           incoming().totalUsers == 1 &&
+                           !exists(/databases/$(database)/documents/install_registry/$(request.auth.uid)) &&
+                           existsAfter(/databases/$(database)/documents/install_registry/$(request.auth.uid))
+                         )
+                       );
+
+      allow update: if isSignedIn() &&
+                       statId == 'summary' &&
+                       isValidAppStats(incoming()) && (
+                         (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['totalUsers', 'updatedAt'])) || (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['totalUsers', 'updatedAt']) &&
+                           incoming().totalUsers == existing().totalUsers + 1 &&
+                           !exists(/databases/$(database)/documents/install_registry/$(request.auth.uid)) &&
+                           existsAfter(/databases/$(database)/documents/install_registry/$(request.auth.uid))
+                         )
+                       );
+
+      allow delete: if false;
+    }
+
+    // In-app update release manifest: signed-in users read, verified admin publishes
+    match /app_releases/{releaseId} {
+      allow get: if isSignedIn() && releaseId == 'latest';
+      allow list: if false;
+
+      allow create: if isAdmin() &&
+                       releaseId == 'latest' &&
+                       incoming().keys().hasAll(['versionCode', 'versionName', 'changelogAr', 'changelogEn', 'downloadUrl', 'forceUpdate', 'publishedBy', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['versionCode', 'versionName', 'changelogAr', 'changelogEn', 'downloadUrl', 'forceUpdate', 'sha256', 'publishedBy', 'updatedAt']) &&
+                       incoming().publishedBy == request.auth.uid &&
+                       isValidAppRelease(incoming());
+
+      allow update: if isAdmin() &&
+                       releaseId == 'latest' &&
+                       isValidAppRelease(incoming()) &&
+                       incoming().publishedBy == request.auth.uid &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['versionCode', 'versionName', 'changelogAr', 'changelogEn', 'downloadUrl', 'forceUpdate', 'sha256', 'publishedBy', 'updatedAt']);
+
+      allow delete: if false;
+    }
+  }
+}

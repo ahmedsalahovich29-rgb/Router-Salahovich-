@@ -1,0 +1,93 @@
+{
+  "entities": {
+    "AppUserProfile": {
+      "title": "AppUserProfile",
+      "description": "Authenticated app user preferences and app version metadata (no router credentials stored).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "User display name (0-100 chars)." },
+        "appVersionCode": { "type": "integer", "description": "Installed versionCode (>= 1)." },
+        "appVersionName": { "type": "string", "description": "Installed versionName (1-32 chars)." },
+        "deviceModel": { "type": "string", "description": "Device model label (0-100 chars)." },
+        "preferredLanguage": { "type": "string", "enum": ["ar", "en"], "description": "UI language preference." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "appVersionCode", "appVersionName", "deviceModel", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "InstallRegistryEntry": {
+      "title": "InstallRegistryEntry",
+      "description": "Immutable per-user install marker guaranteeing atomic +1 counting in app_stats/summary.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID." },
+        "appVersionCode": { "type": "integer", "description": "Initial installed versionCode (>= 1)." },
+        "deviceModel": { "type": "string", "description": "Device model label (0-100 chars)." },
+        "installedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "appVersionCode", "deviceModel", "installedAt"]
+    },
+    "AppStatsSummary": {
+      "title": "AppStatsSummary",
+      "description": "Global live install/user count displayed in-app.",
+      "type": "object",
+      "properties": {
+        "totalUsers": { "type": "integer", "description": "Total unique registered users/installs (>= 0)." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["totalUsers", "updatedAt"]
+    },
+    "AppReleaseInfo": {
+      "title": "AppReleaseInfo",
+      "description": "Latest app release metadata published by the app admin for in-app update prompts.",
+      "type": "object",
+      "properties": {
+        "versionCode": { "type": "integer", "description": "Latest release versionCode (>= 1)." },
+        "versionName": { "type": "string", "description": "Latest release versionName (1-32 chars)." },
+        "changelogAr": { "type": "string", "description": "Arabic release notes (0-2000 chars)." },
+        "changelogEn": { "type": "string", "description": "English release notes (0-2000 chars)." },
+        "downloadUrl": { "type": "string", "description": "Official HTTPS update URL (1-500 chars)." },
+        "forceUpdate": { "type": "boolean", "description": "Whether update prompt is marked urgent." },
+        "sha256": { "type": "string", "description": "Optional release SHA-256 checksum (0-128 chars)." },
+        "publishedBy": { "type": "string", "description": "Admin UID that published this release." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["versionCode", "versionName", "changelogAr", "changelogEn", "downloadUrl", "forceUpdate", "publishedBy", "updatedAt"]
+    },
+    "RouterAlias": {
+      "title": "RouterAlias",
+      "description": "Owner-only non-sensitive backup of custom connected device names (never router credentials).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "macHash": { "type": "string", "description": "SHA-256 hash prefix of device MAC (4-64 chars)." },
+        "customName": { "type": "string", "description": "User-assigned friendly name (1-80 chars)." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "macHash", "customName", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "AppUserProfile" },
+      "description": "Per-user profile and version telemetry."
+    },
+    "/install_registry/{userId}": {
+      "schema": { "$ref": "InstallRegistryEntry" },
+      "description": "Immutable unique install marker used with existsAfter to count each user once."
+    },
+    "/app_stats/summary": {
+      "schema": { "$ref": "AppStatsSummary" },
+      "description": "Global unique install counter readable by signed-in users."
+    },
+    "/app_releases/latest": {
+      "schema": { "$ref": "AppReleaseInfo" },
+      "description": "Latest release manifest managed by the verified admin and read by signed-in users."
+    },
+    "/users/{userId}/router_aliases/{aliasId}": {
+      "schema": { "$ref": "RouterAlias" },
+      "description": "Owner-scoped custom device alias backups (no passwords)."
+    }
+  }
+}
