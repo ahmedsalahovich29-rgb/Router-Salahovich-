@@ -1,0 +1,56 @@
+name: Build Router Salahovich APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'router-salahovich-dec-29-2026-8-02-34-pm.zip'
+      - '.github/workflows/build-apk.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK
+        run: |
+          sdkmanager "platforms;android-37" "build-tools;36.0.0"
+
+      - name: Prepare Project
+        run: |
+          mkdir source
+          unzip -q router-salahovich-dec-29-2026-8-02-34-pm.zip -d source
+          keytool -genkeypair \
+            -keystore source/debug.keystore \
+            -storepass android \
+            -keypass android \
+            -alias androiddebugkey \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA -keysize 2048 -validity 10000
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Build APK
+        run: gradle -p source assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Router-Salahovich-APK
+          path: source/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
