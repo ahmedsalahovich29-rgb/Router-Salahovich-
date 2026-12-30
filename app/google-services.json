@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "77411654264",
+    "project_id": "router-salahovich",
+    "storage_bucket": "router-salahovich.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:77411654264:android:3f82a0cff33c7d29926b8d",
+        "android_client_info": {
+          "package_name": "com.aistudio.routersalahovich.krmxvp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "77411654264-f2rp64fo3ied7rju7uqp1n3fc07p5ieq.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.routersalahovich.krmxvp",
+            "certificate_hash": "c986e780fc95f65913f40eed420e9285600baba1"
+          }
+        },
+        {
+          "client_id": "77411654264-j8f7pa9hb1eqacifqqisp1d6dk24sc1m.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBduk1tbWDvOKrGrvTBuw72eDFNFXw0zUg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "77411654264-j8f7pa9hb1eqacifqqisp1d6dk24sc1m.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
